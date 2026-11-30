@@ -1,9 +1,9 @@
-name: Release
+name: Build & Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -11,39 +11,20 @@ on:
         required: true
         default: "v6.4.2"
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            name: macos-arm64
-            bundles: app,dmg
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            name: macos-x86_64
-            bundles: app,dmg
-          - os: ubuntu-22.04
-            target: x86_64-unknown-linux-gnu
-            name: linux-x86_64
-            bundles: deb,appimage
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            name: windows-x86_64
-            bundles: nsis,msi
-
-    runs-on: ${{ matrix.os }}
+  macos:
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -56,69 +37,28 @@ jobs:
         with:
           tool: tauri-cli
 
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libgtk-3-dev \
-            libgtk-layer-shell-dev \
-            libdbus-1-dev \
-            librsvg2-dev \
-            patchelf \
-            fuse
+      - name: Test core
+        working-directory: core
+        run: cargo test
 
-      - name: Build bundle
+      - name: Test desktop
         working-directory: desktop
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
-        run: cargo tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+        run: cargo test --workspace
 
-      - name: Collect macOS artifacts
-        if: runner.os == 'macOS'
-        shell: bash
+      - name: Build macOS app & dmg
+        working-directory: desktop
+        run: cargo tauri build --bundles app,dmg
+
+      - name: Package artifacts
         run: |
           mkdir -p dist
-          BUNDLE_DIR="desktop/target/${{ matrix.target }}/release/bundle"
-          cp "$BUNDLE_DIR"/dmg/*.dmg "dist/MyBuds-${{ matrix.name }}.dmg"
-          tar -czf "dist/MyBuds-${{ matrix.name }}.app.tar.gz" -C "$BUNDLE_DIR/macos" MyBuds.app
-
-      - name: Collect Linux artifacts
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          mkdir -p dist
-          BUNDLE_DIR="desktop/target/${{ matrix.target }}/release/bundle"
-          cp "$BUNDLE_DIR"/deb/*.deb "dist/MyBuds-${{ matrix.name }}.deb"
-          cp "$BUNDLE_DIR"/appimage/*.AppImage "dist/MyBuds-${{ matrix.name }}.AppImage"
-
-      - name: Collect Windows artifacts
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $bundle = "desktop/target/${{ matrix.target }}/release/bundle"
-          Copy-Item "$bundle/nsis/*.exe" "dist/MyBuds-${{ matrix.name }}-setup.exe"
-          Copy-Item "$bundle/msi/*.msi" "dist/MyBuds-${{ matrix.name }}.msi"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-${{ matrix.name }}
-          path: dist/*
-
-  release:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          merge-multiple: true
+          BUNDLE_DIR="desktop/target/release/bundle"
+          cp "$BUNDLE_DIR"/dmg/*.dmg "dist/MyBuds-macos-arm64.dmg"
+          tar -czf "dist/MyBuds-macos-arm64.app.tar.gz" -C "$BUNDLE_DIR/macos" MyBuds.app
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event_name == 'workflow_dispatch' && inputs.tag || 'v6.4.2') }}
           generate_release_notes: true
-          files: artifacts/*
+          files: dist/*
