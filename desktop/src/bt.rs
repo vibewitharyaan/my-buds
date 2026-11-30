@@ -27,6 +27,16 @@ pub use imp::{bring_up, connect, paired, Link};
 #[allow(unused_imports)] // used by the probe binary only
 pub use imp::sdp_channels;
 
+/// "01:02:03:04:05:06" (colons or dashes) -> 0x010203040506.
+fn parse_addr(s: &str) -> Option<u64> {
+    let hex: String = s.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+    (hex.len() == 12).then(|| u64::from_str_radix(&hex, 16).ok()).flatten()
+}
+
+fn addr_string(addr: u64) -> String {
+    (0..6).rev().map(|i| format!("{:02X}", (addr >> (i * 8)) as u8)).collect::<Vec<_>>().join(":")
+}
+
 #[cfg(windows)]
 mod imp {
     use super::{Device, PLAIN_SPP, SPP_UUIDS};
@@ -164,7 +174,7 @@ mod imp {
 /// registered with bluetoothd and no daemon or async runtime is involved.
 #[cfg(target_os = "linux")]
 mod imp {
-    use super::{Device, PLAIN_SPP, SPP_UUIDS};
+    use super::{parse_addr, Device, PLAIN_SPP, SPP_UUIDS};
     use dbus::arg::{prop_cast, PropMap};
     use dbus::blocking::stdintf::org_freedesktop_dbus::ObjectManager;
     use std::mem::size_of;
@@ -244,13 +254,6 @@ mod imp {
     }
 
     fn flag(dev: &PropMap, key: &str) -> bool { prop_cast::<bool>(dev, key).copied().unwrap_or(false) }
-
-    /// "01:02:03:04:05:06" -> 0x010203040506, the same number Windows uses.
-    fn parse_addr(s: &str) -> Option<u64> {
-        let hex: String = s.split(':').collect();
-        if hex.len() != 12 { return None; }
-        u64::from_str_radix(&hex, 16).ok()
-    }
 
     /// bdaddr_t is little-endian: the last byte of the printed address first.
     fn bdaddr(addr: u64) -> [u8; 6] {
@@ -397,7 +400,7 @@ mod imp {
 /// channel lives there; the session thread only talks to it through `dispatch_sync` + channels.
 #[cfg(target_os = "macos")]
 mod imp {
-    use super::{Device, PLAIN_SPP, SPP_UUIDS};
+    use super::{addr_string, parse_addr, Device, PLAIN_SPP, SPP_UUIDS};
     use dispatch2::DispatchQueue;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyObject, NSObject};
@@ -571,16 +574,6 @@ mod imp {
             let this = Self::alloc().set_ivars(DelegateIvars { data, status });
             unsafe { msg_send![super(this), init] }
         }
-    }
-
-    /// "01:02:03:04:05:06" (colons or dashes) -> 0x010203040506.
-    fn parse_addr(s: &str) -> Option<u64> {
-        let hex: String = s.chars().filter(|c| c.is_ascii_hexdigit()).collect();
-        (hex.len() == 12).then(|| u64::from_str_radix(&hex, 16).ok()).flatten()
-    }
-
-    fn addr_string(addr: u64) -> String {
-        (0..6).rev().map(|i| format!("{:02X}", (addr >> (i * 8)) as u8)).collect::<Vec<_>>().join(":")
     }
 
     fn device_for(addr: u64) -> Option<Retained<IOBluetoothDevice>> {
