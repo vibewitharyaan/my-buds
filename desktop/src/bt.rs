@@ -27,16 +27,6 @@ pub use imp::{bring_up, connect, paired, Link};
 #[allow(unused_imports)] // used by the probe binary only
 pub use imp::sdp_channels;
 
-/// "01:02:03:04:05:06" (colons or dashes) -> 0x010203040506.
-fn parse_addr(s: &str) -> Option<u64> {
-    let hex: String = s.chars().filter(|c| c.is_ascii_hexdigit()).collect();
-    (hex.len() == 12).then(|| u64::from_str_radix(&hex, 16).ok()).flatten()
-}
-
-fn addr_string(addr: u64) -> String {
-    (0..6).rev().map(|i| format!("{:02X}", (addr >> (i * 8)) as u8)).collect::<Vec<_>>().join(":")
-}
-
 #[cfg(windows)]
 mod imp {
     use super::{Device, PLAIN_SPP, SPP_UUIDS};
@@ -136,6 +126,14 @@ mod imp {
             setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &timeout as *const _ as *const u8, 4);
             Ok(link)
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn test_parse_addr() {
+        assert_eq!(super::parse_addr("60:55:56:EA:67:0E"), Some(0x6055_56EA_670E));
+        assert_eq!(super::parse_addr("60-55-56-EA-67-0E"), Some(0x6055_56EA_670E));
+        assert_eq!(super::addr_string(0x6055_56EA_670E), "60:55:56:EA:67:0E");
+        assert_eq!(super::parse_addr("nope"), None);
     }
 
     pub fn connect(addr: u64) -> Result<Link, String> {
@@ -247,7 +245,13 @@ mod imp {
 
     fn flag(dev: &PropMap, key: &str) -> bool { prop_cast::<bool>(dev, key).copied().unwrap_or(false) }
 
-    use super::parse_addr;
+    /// "01:02:03:04:05:06" -> 0x010203040506, the same number Windows uses.
+    fn parse_addr(s: &str) -> Option<u64> {
+        let hex: String = s.split(':').collect();
+        if hex.len() != 12 { return None; }
+        u64::from_str_radix(&hex, 16).ok()
+    }
+
     /// bdaddr_t is little-endian: the last byte of the printed address first.
     fn bdaddr(addr: u64) -> [u8; 6] {
         let b = addr.to_le_bytes();
@@ -316,6 +320,14 @@ mod imp {
         }
         set_timeout(fd, 50);
         Ok(link)
+    }
+
+    #[cfg(test)]
+    pub(super) fn test_parse_addr() {
+        assert_eq!(super::parse_addr("60:55:56:EA:67:0E"), Some(0x6055_56EA_670E));
+        assert_eq!(super::parse_addr("60-55-56-EA-67-0E"), Some(0x6055_56EA_670E));
+        assert_eq!(super::addr_string(0x6055_56EA_670E), "60:55:56:EA:67:0E");
+        assert_eq!(super::parse_addr("nope"), None);
     }
 
     pub fn connect(addr: u64) -> Result<Link, String> {
@@ -561,7 +573,15 @@ mod imp {
         }
     }
 
-    use super::{addr_string, parse_addr};
+    /// "01:02:03:04:05:06" (colons or dashes) -> 0x010203040506.
+    fn parse_addr(s: &str) -> Option<u64> {
+        let hex: String = s.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+        (hex.len() == 12).then(|| u64::from_str_radix(&hex, 16).ok()).flatten()
+    }
+
+    fn addr_string(addr: u64) -> String {
+        (0..6).rev().map(|i| format!("{:02X}", (addr >> (i * 8)) as u8)).collect::<Vec<_>>().join(":")
+    }
 
     fn device_for(addr: u64) -> Option<Retained<IOBluetoothDevice>> {
         let s = NSString::from_str(&addr_string(addr));
@@ -708,6 +728,14 @@ mod imp {
         Err(format!("{last} (realme Link or another device may hold the control link)"))
     }
 
+    #[cfg(test)]
+    pub(super) fn test_parse_addr() {
+        assert_eq!(super::parse_addr("60:55:56:EA:67:0E"), Some(0x6055_56EA_670E));
+        assert_eq!(super::parse_addr("60-55-56-EA-67-0E"), Some(0x6055_56EA_670E));
+        assert_eq!(super::addr_string(0x6055_56EA_670E), "60:55:56:EA:67:0E");
+        assert_eq!(super::parse_addr("nope"), None);
+    }
+
     pub fn connect(addr: u64) -> Result<Link, String> {
         let (data_tx, data_rx) = mpsc::channel();
         let id = on_main(move || open(addr, data_tx))?;
@@ -715,15 +743,10 @@ mod imp {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{addr_string, parse_addr};
-
+#[cfg(all(test, target_os = "macos"))]
+mod macos_tests {
     #[test]
     fn address_round_trip() {
-        assert_eq!(parse_addr("60:55:56:EA:67:0E"), Some(0x6055_56EA_670E));
-        assert_eq!(parse_addr("60-55-56-EA-67-0E"), Some(0x6055_56EA_670E));
-        assert_eq!(addr_string(0x6055_56EA_670E), "60:55:56:EA:67:0E");
-        assert_eq!(parse_addr("nope"), None);
+        super::imp::test_parse_addr();
     }
 }
