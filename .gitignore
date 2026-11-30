@@ -1,0 +1,5 @@
+target/
+**/target/
+desktop/gen/
+.DS_Store
+*.dmg

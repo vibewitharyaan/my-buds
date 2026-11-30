@@ -1,0 +1,20 @@
+MyBuds
+======
+
+A macOS menu-bar app for realme Buds Air8.
+
+Based on QuickBuds by spizganed:
+https://github.com/spizganed/QuickBuds
+
+Upstream commit: 62613fe8078ac7fd5673c4782014263ddd01cca4 (v6.4.2)
+
+QuickBuds is licensed under the GNU General Public License, version 3 or later.
+MyBuds is distributed under the same license. See LICENSE.
+
+Changes for macOS:
+- new IOBluetooth RFCOMM transport in desktop/src/bt.rs
+- macOS menu-bar shell, activation policy and app bundle metadata
+- macOS-only hiding of Hi-Res, find-phone, auto-answer and update controls
+- no usage ping, update check, feedback upload or crash upload
+
+Local patches to the vendored core: none.

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MyBuds",
+  "version": "6.4.2",
+  "identifier": "dev.aryan.mybuds",
+  "build": { "frontendDist": "./ui" },
+  "app": {
+    "windows": [{ "label": "main", "create": false, "title": "MyBuds", "width": 800, "height": 600, "resizable": false, "maximizable": false, "transparent": true, "decorations": false, "shadow": true },
+      { "label": "panel", "create": false, "title": "MyBuds panel", "url": "index.html?view=tray", "width": 350, "height": 430, "visible": false, "resizable": true, "maximizable": false, "minimizable": false, "decorations": false, "transparent": true, "alwaysOnTop": true, "skipTaskbar": true, "shadow": false }],
+    "withGlobalTauri": true, "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "icon": ["icons/icon.png"],
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "infoPlist": "../packaging/macos/Info.plist"
+    }
+  }
+}
