@@ -43,12 +43,26 @@ Useful flags & env vars:
 - `QB_DEBUG=1` — log raw protocol frames
 - `QB_FAKE=1` — run the UI with simulated earbuds
 
-Hardware probe:
+Hardware probe (not part of the app bundle):
 
 ```sh
 cd desktop
-cargo run --bin probe -- <BLUETOOTH_ADDRESS> AA0700000601010000 8
+cargo run --features probe --bin probe -- <BLUETOOTH_ADDRESS> AA0700000601010000 8
 ```
+
+## First Launch of a Downloaded Build
+
+Release builds are signed ad-hoc. macOS Gatekeeper still blocks them on first launch: it shows “Apple could not verify …” with a **Move to Bin** button. This is not a broken app.
+
+1. Open **System Settings → Privacy & Security**, scroll down, click **Open Anyway** for MyBuds, then confirm.
+2. Or remove the download flag and open it from a terminal:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/MyBuds.app
+open /Applications/MyBuds.app
+```
+
+A fully silent launch needs an Apple Developer ID certificate and notarization, which this project does not have.
 
 ## macOS Transport Notes
 

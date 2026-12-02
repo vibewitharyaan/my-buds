@@ -15,7 +15,8 @@
     "icon": ["icons/icon.png"],
     "macOS": {
       "minimumSystemVersion": "14.0",
-      "infoPlist": "../packaging/macos/Info.plist"
+      "infoPlist": "../packaging/macos/Info.plist",
+      "signingIdentity": "-"
     }
   }
 }

@@ -11,6 +11,15 @@ default-run = "quickbuds"
 name = "quickbuds"
 path = "src/main.rs"
 
+# Diagnostics only. Kept out of the default build so it never ships in the app bundle.
+[[bin]]
+name = "probe"
+path = "src/bin/probe.rs"
+required-features = ["probe"]
+
+[features]
+probe = []
+
 [dependencies]
 buds-core = { path = "../core" }
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
